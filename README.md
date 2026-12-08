@@ -150,7 +150,7 @@ Estos flujos manejan datos personales y de salud de pacientes. Antes de usarlos 
 
 ## 📄 Licencia
 
-[MIT / la que elijas]
+[MIT]
 
 ## 🤝 Contribuciones
 
