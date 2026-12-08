@@ -1,0 +1,156 @@
+{
+  "name": "Controlar inventario de insumos del consultorio",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Control de inventario\nRevisa la hoja de Inventario cada día y avisa por WhatsApp al administrador cuando algún insumo esté por debajo de su stock mínimo.",
+        "height": 180,
+        "width": 1200,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-40, 120],
+      "id": "s3333333-3333-4333-8333-333333333001",
+      "name": "Nota - Inventario"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 7,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 300],
+      "id": "c3333333-3333-4333-8333-333333333101",
+      "name": "Disparador diario de inventario"
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_SPREADSHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Inventario",
+          "cachedResultName": "Inventario"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [260, 300],
+      "id": "c3333333-3333-4333-8333-333333333102",
+      "name": "Leer hoja de inventario",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REEMPLAZAR_CREDENCIAL",
+          "name": "Cuenta de Google Sheets"
+        }
+      },
+      "notes": "Columnas esperadas: Insumo, StockActual, StockMinimo, UnidadMedida, Proveedor, UltimaActualizacion."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const items = $input.all();\nconst bajos = items.filter(i => Number(i.json.StockActual) <= Number(i.json.StockMinimo));\n\nif (bajos.length === 0) {\n  return [{ json: { hayAlertas: false } }];\n}\n\nconst lineas = bajos.map(i => `• ${i.json.Insumo}: quedan ${i.json.StockActual} ${i.json.UnidadMedida || ''} (mínimo ${i.json.StockMinimo})`);\nconst mensaje = `⚠️ Alerta de inventario del consultorio\\n\\nEstos insumos están por agotarse:\\n\\n${lineas.join('\\n')}\\n\\nPor favor reabastece lo antes posible.`;\n\nreturn [{ json: { hayAlertas: true, mensaje } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [500, 300],
+      "id": "c3333333-3333-4333-8333-333333333103",
+      "name": "Construir reporte de insumos bajos",
+      "notes": "Compara StockActual contra StockMinimo para cada insumo y arma un solo mensaje con la lista de los que están bajos."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [
+            {
+              "id": "d3333333-0001",
+              "leftValue": "={{ $json.hayAlertas }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [740, 300],
+      "id": "c3333333-3333-4333-8333-333333333104",
+      "name": "¿Hay alertas?"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "phoneNumberId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REEMPLAZAR_PHONE_NUMBER_ID"
+        },
+        "recipientPhoneNumber": "REEMPLAZAR_TELEFONO_ADMIN",
+        "textBody": "={{ $json.mensaje }}",
+        "messageType": "text"
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [980, 180],
+      "id": "c3333333-3333-4333-8333-333333333105",
+      "name": "Enviar alerta de inventario al administrador",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "REEMPLAZAR_CREDENCIAL",
+          "name": "Cuenta de WhatsApp Business"
+        }
+      },
+      "notes": "Pon aquí el número de WhatsApp del administrador/doctor que debe recibir las alertas de insumos bajos."
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [980, 420],
+      "id": "c3333333-3333-4333-8333-333333333106",
+      "name": "Sin insumos bajos"
+    }
+  ],
+  "connections": {
+    "Disparador diario de inventario": {
+      "main": [[{ "node": "Leer hoja de inventario", "type": "main", "index": 0 }]]
+    },
+    "Leer hoja de inventario": {
+      "main": [[{ "node": "Construir reporte de insumos bajos", "type": "main", "index": 0 }]]
+    },
+    "Construir reporte de insumos bajos": {
+      "main": [[{ "node": "¿Hay alertas?", "type": "main", "index": 0 }]]
+    },
+    "¿Hay alertas?": {
+      "main": [
+        [{ "node": "Enviar alerta de inventario al administrador", "type": "main", "index": 0 }],
+        [{ "node": "Sin insumos bajos", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
